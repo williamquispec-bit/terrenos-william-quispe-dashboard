@@ -1,0 +1,1381 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terrenos en parroquias de Cuenca · Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Public+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #ECEAF8;
+      --panel: #FFFFFF;
+      --ink: #1E1B3A;
+      --muted: #5C587A;
+      --line: #D4CFE8;
+      --violet: #6D28D9;
+      --violet-dark: #4C1D95;
+      --violet-light: #EDE9FE;
+      --blue: #2563EB;
+      --indigo: #4338CA;
+      --radius: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: "Public Sans", system-ui, sans-serif;
+      font-size: 15px;
+      line-height: 1.5;
+    }
+
+    h1, h2, h3 {
+      font-family: "Fraunces", Georgia, serif;
+      font-weight: 600;
+      margin: 0;
+      color: var(--ink);
+    }
+
+    header {
+      padding: 22px 28px 10px;
+    }
+
+    header h1 {
+      font-size: 28px;
+      letter-spacing: -0.01em;
+      color: var(--violet-dark);
+    }
+
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      max-width: 72ch;
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 18px;
+      padding: 12px 28px 40px;
+      align-items: start;
+    }
+
+    aside {
+      position: sticky;
+      top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .content-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 16px;
+      box-shadow: 0 2px 10px rgba(76, 29, 149, 0.04);
+    }
+
+    .panel h2 {
+      font-size: 18px;
+      margin-bottom: 10px;
+      color: var(--violet-dark);
+    }
+
+    .panel h3 {
+      font-size: 15px;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+
+    button {
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .btn {
+      margin-top: 12px;
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--violet);
+      background: #FFFFFF;
+      color: var(--violet-dark);
+      border-radius: 6px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+
+    .btn:hover {
+      background: var(--violet-light);
+    }
+
+    .btn-sm {
+      margin-top: 8px;
+      width: 100%;
+      padding: 7px 10px;
+      border: 1px solid var(--line);
+      background: #F5F3FF;
+      color: var(--indigo);
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .btn-sm:hover {
+      background: var(--violet-light);
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--blue);
+      outline-offset: 2px;
+    }
+
+    #cuenca-map-wrap {
+      position: relative;
+      width: 100%;
+      height: 350px;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: #F8F7FF;
+      overflow: hidden;
+    }
+
+    #mapa-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    #mapa-tooltip {
+      position: absolute;
+      pointer-events: none;
+      display: none;
+      background: rgba(255, 255, 255, 0.97);
+      border: 1px solid #D5CEE8;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      color: var(--ink);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+      max-width: 210px;
+      z-index: 10;
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .legend .bar {
+      flex: 1;
+      height: 9px;
+      border-radius: 5px;
+      background: linear-gradient(90deg, #DDD6FE, #6366F1, #3B0764);
+    }
+
+    .note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .group {
+      margin-top: 12px;
+    }
+
+    .glabel {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .seg {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .sb {
+      padding: 5px 11px;
+      border: 1px solid var(--line);
+      background: #FFFFFF;
+      color: var(--ink);
+      border-radius: 16px;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+
+    .sb:hover {
+      background: var(--violet-light);
+      border-color: #A78BFA;
+    }
+
+    .sb.on {
+      background: linear-gradient(135deg, var(--blue), var(--violet));
+      border-color: var(--violet-dark);
+      color: #FFFFFF;
+      font-weight: 500;
+    }
+
+    .distctl {
+      display: flex;
+      gap: 24px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-left: 4px solid var(--violet);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+
+    .kpi:nth-child(2n) {
+      border-left-color: var(--blue);
+    }
+
+    .kpi small {
+      display: block;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    .kpi b {
+      font-family: "Fraunces", Georgia, serif;
+      font-size: 26px;
+      font-weight: 600;
+      color: var(--violet-dark);
+    }
+
+    .title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .sel-heading {
+      font-size: 24px;
+      color: var(--violet-dark);
+    }
+
+    .chips {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      background: var(--violet-light);
+      color: var(--violet-dark);
+      border: 1px solid #C4B5FD;
+      border-radius: 12px;
+      padding: 2px 10px;
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .grid2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+
+    .chart-box {
+      position: relative;
+      height: 290px;
+    }
+
+    .chart-box-lg {
+      height: 340px;
+    }
+
+    .hint {
+      font-size: 12.5px;
+      color: var(--muted);
+      margin: 0 0 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+    }
+
+    th, td {
+      padding: 6px 8px;
+      text-align: right;
+      border-bottom: 1px solid var(--line);
+      white-space: nowrap;
+    }
+
+    th:first-child, td:first-child {
+      text-align: left;
+    }
+
+    thead th {
+      background: #F3F0FF;
+      color: var(--violet-dark);
+      position: sticky;
+      top: 0;
+    }
+
+    .scroll {
+      max-height: 340px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+
+    #tbl th {
+      cursor: pointer;
+    }
+
+    #tbl th:hover {
+      background: var(--violet-light);
+    }
+
+    #tbl td.l, #tbl th.l {
+      text-align: left;
+    }
+
+    a {
+      color: var(--blue);
+      font-weight: 500;
+    }
+
+    footer {
+      padding: 0 28px 30px;
+      color: var(--muted);
+      font-size: 12.5px;
+    }
+
+    @media (max-width: 1050px) {
+      main {
+        grid-template-columns: 1fr;
+        padding: 12px 16px 30px;
+      }
+      aside {
+        position: static;
+      }
+      .kpis {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .grid2 {
+        grid-template-columns: 1fr;
+      }
+      header {
+        padding: 18px 16px 6px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      * {
+        transition: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Terrenos en venta en parroquias de Cuenca</h1>
+    <p>Selecciona una parroquia en el mapa o usa los filtros. Todos los gráficos, estadísticos y tabla se actualizan con tu selección.</p>
+  </header>
+
+  <main>
+    <aside>
+      <section class="panel">
+        <h2>Mapa de Cuenca</h2>
+        <div id="cuenca-map-wrap" role="application" aria-label="Mapa de Cuenca, Ecuador">
+          <svg id="mapa-svg" viewBox="10 10 475 408"></svg>
+          <div id="mapa-tooltip"></div>
+        </div>
+        <div class="legend">
+          <span id="lgMin">mín</span>
+          <div class="bar"></div>
+          <span id="lgMax">máx</span>
+        </div>
+        <button type="button" class="btn-sm" id="btnOverview">Ocultar Santa Isabel (solo Cuenca)</button>
+        <div class="note" id="mapNote">Color = mediana del valor por m² (con los demás filtros aplicados). Haz clic en una parroquia para seleccionarla.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Filtros</h2>
+        <div id="segFilters"></div>
+        <button type="button" class="btn" id="reset">Limpiar filtros</button>
+      </section>
+    </aside>
+
+    <div class="content-col">
+      <div class="title-row">
+        <h2 id="selTitle" class="sel-heading"></h2>
+        <div class="chips" id="chips"></div>
+      </div>
+
+      <div class="kpis" id="kpis"></div>
+
+      <section class="panel">
+        <h2>Distribución</h2>
+        <div id="segDist" class="distctl"></div>
+        <div class="grid2">
+          <div>
+            <h3>Polígono de frecuencia (% de terrenos)</h3>
+            <p class="hint" id="polyHint"></p>
+            <div class="chart-box"><canvas id="cPoly"></canvas></div>
+          </div>
+          <div>
+            <h3>Histograma (número de terrenos)</h3>
+            <p class="hint">Cada barra es un intervalo de la variable elegida.</p>
+            <div class="chart-box"><canvas id="cHist"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="grid2">
+          <div>
+            <h3>Mediana del valor por m² por parroquia</h3>
+            <p class="hint">Haz clic en una barra para seleccionar la parroquia.</p>
+            <div class="chart-box"><canvas id="cParr"></canvas></div>
+          </div>
+          <div>
+            <h3>Mediana del valor por m² según característica</h3>
+            <p class="hint">Dentro de la selección actual.</p>
+            <div class="chart-box"><canvas id="cCat"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h3>Metraje vs. valor por m²</h3>
+        <p class="hint">Escala logarítmica. ¿Los terrenos más grandes son más baratos por m²?</p>
+        <div class="chart-box chart-box-lg"><canvas id="cScatter"></canvas></div>
+      </section>
+
+      <section class="panel">
+        <h2>Estadísticos descriptivos</h2>
+        <div class="scroll"><table id="stats"></table></div>
+      </section>
+
+      <section class="panel">
+        <h2>Terrenos de la selección</h2>
+        <p class="hint">Clic en un encabezado para ordenar.</p>
+        <div class="scroll"><table id="tbl"></table></div>
+      </section>
+    </div>
+  </main>
+
+  <footer>
+    Fuente: anuncios de terrenos (TERRENOSFINAL4.csv). El valor por m² se recalcula como valor ÷ metraje para corregir errores de digitación en el archivo original.
+  </footer>
+
+  <script>
+    const DATA = [
+      {"id":1,"parr":"Tarqui","metraje":3485.0,"valor":169000.0,"m2":48.49,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-en-tarqui-sector-rosa-de-oro-145190050.html"},
+      {"id":2,"parr":"Tarqui","metraje":1333.0,"valor":95000.0,"m2":71.27,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-conjunto-privado.-a-15-minutos-de-146818628.html"},
+      {"id":3,"parr":"Tarqui","metraje":4243.0,"valor":45000.0,"m2":10.61,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-en-tarqui-sector-santa-rosa-145187571.html"},
+      {"id":4,"parr":"Tarqui","metraje":1000.0,"valor":63900.0,"m2":63.9,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-a-excelente-precio-a-minutos-de-cuenca.-147543653.html"},
+      {"id":5,"parr":"Tarqui","metraje":160.0,"valor":13500.0,"m2":84.38,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-de-oportunidad-en-ranco-alegre-en-148488506.html"},
+      {"id":6,"parr":"Tarqui","metraje":1860.0,"valor":55000.0,"m2":29.57,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein--terreno-en-venta-gran-oportunidad-de-inversion!-148491609.html"},
+      {"id":7,"parr":"Tarqui","metraje":3000.0,"valor":150000.0,"m2":50.0,"zona":"Rural","alc":"Si","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-cuenca-sector-chaullayacu-tarqui-147925705.html"},
+      {"id":8,"parr":"Tarqui","metraje":5454.0,"valor":165000.0,"m2":30.25,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-terreno-en-tarqui-sector-carmen-de-tarqui-147934775.html"},
+      {"id":9,"parr":"Tarqui","metraje":1600.0,"valor":192000.0,"m2":120.0,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-conjunto-exclusivo-zhucay-tarqui-146248529.html"},
+      {"id":10,"parr":"Tarqui","metraje":1431.0,"valor":78000.0,"m2":54.51,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein--tu-oportunidad-de-inversion-en-tarqui!-147677822.html"},
+      {"id":11,"parr":"Tarqui","metraje":1000.0,"valor":90000.0,"m2":90.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-sector-zhucay-146258397.html"},
+      {"id":12,"parr":"Tarqui","metraje":9500.0,"valor":330000.0,"m2":34.74,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-sector-tarqui-146249643.html"},
+      {"id":13,"parr":"Tarqui","metraje":6428.0,"valor":152675.0,"m2":23.75,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-se-vende-terreno-en-zhucay-via-tutupali-148251743.html"},
+      {"id":14,"parr":"Tarqui","metraje":2256.0,"valor":82000.0,"m2":36.35,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-Plano-de-2-256-m-sup2--en-venta-tarqui-cuenca-147563107.html"},
+      {"id":15,"parr":"Tarqui","metraje":1841.0,"valor":82000.0,"m2":44.54,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta-sector-tarqui-146247399.html"},
+      {"id":16,"parr":"Tarqui","metraje":10000.0,"valor":330000.0,"m2":33.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-tarqui-venta-de-01-hectarea-de-terreno-con-casa-144969899.html"},
+      {"id":17,"parr":"Tarqui","metraje":9000.0,"valor":35000.0,"m2":3.89,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-Plano-en-venta-en-tarqui-147583664.html"},
+      {"id":18,"parr":"Tarqui","metraje":1333.0,"valor":105000.0,"m2":78.77,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://casas.mitula.ec/adform/24301-256-7679-820d24509292"},
+      {"id":19,"parr":"Tarqui","metraje":674.0,"valor":119000.0,"m2":176.56,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-7d65-fcef3af9f134"},
+      {"id":20,"parr":"Tarqui","metraje":18000.0,"valor":630000.0,"m2":35.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-f60e-9731ea95ab37"},
+      {"id":21,"parr":"Tarqui","metraje":3226.0,"valor":175000.0,"m2":54.25,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/veclcain-casa-en-venta.-63564314.html"},
+      {"id":22,"parr":"Tarqui","metraje":1200.0,"valor":78000.0,"m2":65.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"Terrenos de 1200 m² en Venta en El Sector de Tutupali Tarqui - Cuenca"},
+      {"id":23,"parr":"Tarqui","metraje":1000.0,"valor":75000.0,"m2":75.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"En Venta Excelente Terreno en La Urbanización Sina - Cuenca"},
+      {"id":24,"parr":"Tarqui","metraje":26000.0,"valor":350000.0,"m2":13.46,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"Propiedad Ganadera en Venta en Nero Yanasacha - Cuenca"},
+      {"id":25,"parr":"Tarqui","metraje":21000.0,"valor":220000.0,"m2":10.48,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"En Tarqui Terreno Plano en Venta con Frente a La Vía - Cuenca"},
+      {"id":26,"parr":"Tarqui","metraje":20000.0,"valor":250000.0,"m2":12.5,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/veclhqin-tutupali-venta-de-02-ha-de-terreno-141911057.html"},
+      {"id":27,"parr":"Tarqui","metraje":9000.0,"valor":35000.0,"m2":3.89,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-Plano-en-venta-en-tarqui-147583664.html"},
+      {"id":28,"parr":"Tarqui","metraje":82000.0,"valor":269000.0,"m2":3.28,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"Hermoso Terreno en Tutupali Chico, Tarqui - Cuenca"},
+      {"id":29,"parr":"Tarqui","metraje":80000.0,"valor":800000.0,"m2":10.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-venta-de-terreno-de-8-hectareas-145054544.html"},
+      {"id":30,"parr":"Tarqui","metraje":13333.0,"valor":117000.0,"m2":8.78,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein--oportunidad-unica-en-tarqui!-146996274.html"},
+      {"id":31,"parr":"Ricaurte","metraje":4700.0,"valor":168000.0,"m2":35.74,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/7e02-b30d-7180d836"},
+      {"id":32,"parr":"Ricaurte","metraje":710.0,"valor":135000.0,"m2":190.14,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://casas.mitula.ec/adform/24301-256-12ee"},
+      {"id":33,"parr":"Ricaurte","metraje":357.0,"valor":67500.0,"m2":189.08,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-5825"},
+      {"id":34,"parr":"Ricaurte","metraje":1400.0,"valor":174000.0,"m2":124.29,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.icasas.ec/propiedad/7bb3-991d-cc291116"},
+      {"id":35,"parr":"Ricaurte","metraje":1640.0,"valor":2620400.0,"m2":1597.8,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/f9fe-a07a-66f9dace"},
+      {"id":36,"parr":"Ricaurte","metraje":430.0,"valor":185000.0,"m2":430.23,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/ricaurte-u4115034"},
+      {"id":37,"parr":"Ricaurte","metraje":3231.0,"valor":115000.0,"m2":35.59,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.icasas.ec/propiedad/271079"},
+      {"id":38,"parr":"Ricaurte","metraje":253.0,"valor":73000.0,"m2":288.54,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/4a1b-99d9-1990ccd"},
+      {"id":39,"parr":"Ricaurte","metraje":669.0,"valor":74000.0,"m2":110.61,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/ricaurte-u5927767"},
+      {"id":40,"parr":"Ricaurte","metraje":2536.0,"valor":135000.0,"m2":53.23,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.icasas.ec/propiedad/270470"},
+      {"id":41,"parr":"San Joaquin","metraje":406.0,"valor":128000.0,"m2":315.27,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-de-venta-sector-san-joaquin-148313440.html"},
+      {"id":42,"parr":"San Joaquin","metraje":1000.0,"valor":168000.0,"m2":168.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-en-venta-san-joaquin-146258381.html"},
+      {"id":43,"parr":"San Joaquin","metraje":1000.0,"valor":280000.0,"m2":280.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-cerca-al-tenis-club-148508293.html"},
+      {"id":44,"parr":"San Joaquin","metraje":1306.0,"valor":198000.0,"m2":151.61,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-vendo-lote-en-altos-de-san-joaquin-142879325.html"},
+      {"id":45,"parr":"San Joaquin","metraje":1740.0,"valor":97000.0,"m2":55.75,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-en-venta.-63574995.html"},
+      {"id":46,"parr":"San Joaquin","metraje":765.0,"valor":42000.0,"m2":54.9,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/veclcain-terreno-grande-san-joaquin-148295220.html"},
+      {"id":47,"parr":"San Joaquin","metraje":1592.0,"valor":92520.0,"m2":58.12,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/veclcain-gran-oferta-san-joaquin-148295220.html"},
+      {"id":48,"parr":"San Joaquin","metraje":2400.0,"valor":138000.0,"m2":57.5,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/veclcain-mega-terreno-san-joaquin-148295220.html"},
+      {"id":49,"parr":"San Joaquin","metraje":710.3,"valor":42378.0,"m2":59.66,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/veclcain-terreno-residencial-san-joaquin-148295220.html"},
+      {"id":50,"parr":"San Joaquin","metraje":2100.0,"valor":120000.0,"m2":57.14,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/veclcain-terreno-servicios-san-joaquin-148295220.html"},
+      {"id":51,"parr":"San Joaquin","metraje":1250.0,"valor":181250.0,"m2":145.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405"},
+      {"id":52,"parr":"San Joaquin","metraje":1015.0,"valor":147175.0,"m2":145.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405"},
+      {"id":53,"parr":"San Joaquin","metraje":1000.0,"valor":145000.0,"m2":145.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405"},
+      {"id":54,"parr":"San Joaquin","metraje":1050.0,"valor":152250.0,"m2":145.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405"},
+      {"id":55,"parr":"San Joaquin","metraje":835.0,"valor":121075.0,"m2":145.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.mutualistaazuay.com/casa-propia/detalle-propiedad/unitid/405"},
+      {"id":56,"parr":"San Joaquin","metraje":1436.0,"valor":398500.0,"m2":277.51,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-urbanizacion-prado-rio-66758351.html"},
+      {"id":57,"parr":"San Joaquin","metraje":1661.0,"valor":260000.0,"m2":156.53,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-zona-residencial-y-comercial-148426233.html"},
+      {"id":58,"parr":"San Joaquin","metraje":980.0,"valor":160000.0,"m2":163.27,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-san-jose-de-san-joaquin-63165425.html"},
+      {"id":59,"parr":"San Joaquin","metraje":1452.0,"valor":320000.0,"m2":220.39,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-exclusivo-san-joaquin-145197234.html"},
+      {"id":60,"parr":"San Joaquin","metraje":706.0,"valor":285000.0,"m2":403.68,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-san-joaquin-comercial-145661359.html"},
+      {"id":61,"parr":"San Joaquin","metraje":602.0,"valor":128000.0,"m2":212.62,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.properati.com.ec/detalle/14032-32-e397"},
+      {"id":62,"parr":"San Joaquin","metraje":28000.0,"valor":7700000.0,"m2":275.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-autopista-58923324.html"},
+      {"id":63,"parr":"San Joaquin","metraje":28000.0,"valor":4100000.0,"m2":146.43,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-84f8"},
+      {"id":64,"parr":"San Joaquin","metraje":975.0,"valor":175000.0,"m2":179.49,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-6ccd"},
+      {"id":65,"parr":"San Joaquin","metraje":2900.0,"valor":680000.0,"m2":234.48,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-5416"},
+      {"id":66,"parr":"San Joaquin","metraje":1100.0,"valor":140000.0,"m2":127.27,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.facebook.com/share/1EMXZUzSoC/"},
+      {"id":67,"parr":"San Joaquin","metraje":650.0,"valor":169000.0,"m2":260.0,"zona":"Rural","alc":"Si","serv":"No","forma":"Plano","url":"https://www.facebook.com/share/1Bx2uGG2Wz/"},
+      {"id":68,"parr":"San Joaquin","metraje":2000.0,"valor":250000.0,"m2":125.0,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.facebook.com/share/1FCKX8EHyq/"},
+      {"id":69,"parr":"San Joaquin","metraje":671.0,"valor":148000.0,"m2":220.57,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.facebook.com/share/17mar8izST/"},
+      {"id":70,"parr":"San Joaquin","metraje":1000.0,"valor":180000.0,"m2":180.0,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.facebook.com/share/1AJ3L9j8aG/"},
+      {"id":71,"parr":"Ricaurte","metraje":9000.0,"valor":290000.0,"m2":32.22,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/85f5-b5c8-1993b21"},
+      {"id":72,"parr":"Ricaurte","metraje":7743.0,"valor":1160000.0,"m2":149.81,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/5104-a1a4-1907584"},
+      {"id":73,"parr":"Ricaurte","metraje":941.0,"valor":175000.0,"m2":185.97,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/3cd9-9402-190757d"},
+      {"id":74,"parr":"Ricaurte","metraje":1600.0,"valor":118000.0,"m2":73.75,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.icasas.ec/propiedad/964d-bcce-1964640"},
+      {"id":75,"parr":"Ricaurte","metraje":340.74,"valor":140000.0,"m2":410.87,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/214d-9a36-7d20c679"},
+      {"id":76,"parr":"Ricaurte","metraje":2200.0,"valor":450000.0,"m2":204.55,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":77,"parr":"Ricaurte","metraje":941.0,"valor":175000.0,"m2":185.97,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":78,"parr":"Ricaurte","metraje":1500.0,"valor":220000.0,"m2":146.67,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":79,"parr":"Ricaurte","metraje":5724.0,"valor":890000.0,"m2":155.49,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":80,"parr":"Ricaurte","metraje":733.0,"valor":150000.0,"m2":204.64,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":81,"parr":"Ricaurte","metraje":2774.3,"valor":411500.0,"m2":148.33,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":82,"parr":"El Batan","metraje":2940.0,"valor":2940000.0,"m2":1000.0,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-e22c"},
+      {"id":83,"parr":"El Batan","metraje":968.0,"valor":185000.0,"m2":191.12,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-ae3"},
+      {"id":84,"parr":"El Batan","metraje":404.0,"valor":225000.0,"m2":556.93,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.properati.com.ec/detalle/14032-32-e60a"},
+      {"id":85,"parr":"El Batan","metraje":700.0,"valor":685000.0,"m2":978.57,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-a1"},
+      {"id":86,"parr":"El Batan","metraje":4495.0,"valor":900000.0,"m2":200.22,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-116a"},
+      {"id":87,"parr":"Ricaurte","metraje":7743.0,"valor":1100000.0,"m2":142.06,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":88,"parr":"Ricaurte","metraje":1601.0,"valor":320000.0,"m2":199.88,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":89,"parr":"Ricaurte","metraje":2532.0,"valor":700000.0,"m2":276.46,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":90,"parr":"Ricaurte","metraje":1600.0,"valor":225000.0,"m2":140.62,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/704c-8910-197c791"},
+      {"id":91,"parr":"Ricaurte","metraje":240.0,"valor":49000.0,"m2":204.17,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":92,"parr":"Ricaurte","metraje":1300.0,"valor":390000.0,"m2":300.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":93,"parr":"Ricaurte","metraje":9500.0,"valor":290000.0,"m2":30.53,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":94,"parr":"Ricaurte","metraje":2301.0,"valor":655000.0,"m2":284.66,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":95,"parr":"Ricaurte","metraje":1929.0,"valor":90000.0,"m2":46.66,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/venta/terrenos/azuay/cuenca/ricaurte"},
+      {"id":96,"parr":"El Batan","metraje":150.0,"valor":195000.0,"m2":1300.0,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"},
+      {"id":97,"parr":"El Batan","metraje":152.0,"valor":143000.0,"m2":940.79,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"},
+      {"id":98,"parr":"El Batan","metraje":147.0,"valor":135000.0,"m2":918.37,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"},
+      {"id":99,"parr":"El Batan","metraje":985.0,"valor":1000000.0,"m2":1015.23,"zona":"Urbano","alc":"Si","serv":"No","forma":"Plano","url":"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"},
+      {"id":100,"parr":"El Batan","metraje":396.0,"valor":380000.0,"m2":959.6,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/venta/inmuebles/azuay/cuenca/el-batan"},
+      {"id":101,"parr":"El Valle","metraje":950.0,"valor":238000.0,"m2":250.53,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/9bd0-b983-1963b5a"},
+      {"id":102,"parr":"El Valle","metraje":1980.0,"valor":157000.0,"m2":79.29,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-via-el-valle-58846132.html"},
+      {"id":103,"parr":"El Valle","metraje":676.0,"valor":67000.0,"m2":99.11,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-676-m2-camino-al-valle-148148234.html"},
+      {"id":104,"parr":"El Valle","metraje":496.0,"valor":62000.0,"m2":125.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-sector-el-valle-66566216.html"},
+      {"id":105,"parr":"El Valle","metraje":2307.54,"valor":148000.0,"m2":64.14,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-chilcapamba-148512012.html"},
+      {"id":106,"parr":"El Valle","metraje":1608.33,"valor":67000.0,"m2":41.66,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-1608-m2-lagunas-del-sol-145154671.html"},
+      {"id":107,"parr":"El Valle","metraje":3098.0,"valor":240000.0,"m2":77.47,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-sector-el-valle-147637911.html"},
+      {"id":108,"parr":"El Valle","metraje":1553.09,"valor":105000.0,"m2":67.61,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-castilla-cruz-el-valle-147931470.html"},
+      {"id":109,"parr":"El Valle","metraje":560.0,"valor":45000.0,"m2":80.36,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-venta-terreno-el-valle-147990274.html"},
+      {"id":110,"parr":"El Valle","metraje":2870.0,"valor":220000.0,"m2":76.66,"zona":"Rural","alc":"Si","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-vista-cuenca-147113876.html"},
+      {"id":111,"parr":"El Valle","metraje":625.0,"valor":78000.0,"m2":124.8,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/4b46-9bcf-1994486"},
+      {"id":112,"parr":"El Valle","metraje":1047.0,"valor":48000.0,"m2":45.85,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/7b4e-bf01-19b353b"},
+      {"id":113,"parr":"El Valle","metraje":17946.0,"valor":89000.0,"m2":4.96,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.icasas.ec/propiedad/fa6b-9cbd-812426d7"},
+      {"id":114,"parr":"El Valle","metraje":4300.0,"valor":320000.0,"m2":74.42,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/271436"},
+      {"id":115,"parr":"El Valle","metraje":1381.0,"valor":53000.0,"m2":38.38,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/271175"},
+      {"id":116,"parr":"El Valle","metraje":1700.0,"valor":120000.0,"m2":70.59,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.icasas.ec/propiedad/57ad-890e-cd6a98c6"},
+      {"id":117,"parr":"El Valle","metraje":8800.0,"valor":530000.0,"m2":60.23,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/9f66-ab26-19981d4"},
+      {"id":118,"parr":"El Valle","metraje":1370.0,"valor":110000.0,"m2":80.29,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/270387"},
+      {"id":119,"parr":"El Valle","metraje":1560.0,"valor":120000.0,"m2":76.92,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-5129"},
+      {"id":120,"parr":"El Valle","metraje":1980.0,"valor":178200.0,"m2":90.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-4219"},
+      {"id":121,"parr":"El Valle","metraje":1608.0,"valor":67000.0,"m2":41.67,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-6955"},
+      {"id":122,"parr":"El Valle","metraje":983.32,"valor":79900.0,"m2":81.26,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-7118"},
+      {"id":123,"parr":"El Valle","metraje":520.0,"valor":48500.0,"m2":93.27,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-252"},
+      {"id":124,"parr":"El Valle","metraje":644.0,"valor":79990.0,"m2":124.21,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-5336"},
+      {"id":125,"parr":"El Valle","metraje":215.0,"valor":9900.0,"m2":46.05,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.fazwaz.com.ec/propiedad-e-Inmueble-venta/valle-u4119549"},
+      {"id":126,"parr":"El Valle","metraje":6501.21,"valor":360000.0,"m2":55.37,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-4350"},
+      {"id":127,"parr":"El Valle","metraje":1320.0,"valor":105000.0,"m2":79.55,"zona":"Rural","alc":"Si","serv":"No","forma":"Plano","url":"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-4281"},
+      {"id":128,"parr":"El Valle","metraje":1685.0,"valor":60770.0,"m2":36.07,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-2553"},
+      {"id":129,"parr":"El Valle","metraje":2000.0,"valor":175000.0,"m2":87.5,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-el-valle-1008"},
+      {"id":130,"parr":"El Valle","metraje":983.23,"valor":79900.0,"m2":81.26,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-valle-7118"},
+      {"id":131,"parr":"El Batan","metraje":1305.0,"valor":650000.0,"m2":498.08,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://casas.mitula.ec/adform/24301-256-7134"},
+      {"id":132,"parr":"El Batan","metraje":985.0,"valor":270000.0,"m2":274.11,"zona":"Urbano","alc":"No","serv":"No","forma":"Plano","url":"https://casas.mitula.ec/adform/24301-256-7134"},
+      {"id":133,"parr":"El Batan","metraje":318.0,"valor":470000.0,"m2":1477.99,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://casas.trovit.com.ec/detail/46dc81a3"},
+      {"id":134,"parr":"El Batan","metraje":210.0,"valor":161000.0,"m2":766.67,"zona":"Urbano","alc":"No","serv":"No","forma":"Plano","url":"https://casas.trovit.com.ec/detail/01951ea4"},
+      {"id":135,"parr":"El Batan","metraje":294.0,"valor":230000.0,"m2":782.31,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.facebook.com/groups/gringo.cuenca/posts/2157998864607089/"},
+      {"id":136,"parr":"San Joaquin","metraje":453.0,"valor":180000.0,"m2":397.35,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Irregular","url":"Terreno en venta en El Batán - Properati"},
+      {"id":137,"parr":"San Joaquin","metraje":350.0,"valor":130000.0,"m2":371.43,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-6ff4"},
+      {"id":138,"parr":"San Joaquin","metraje":4495.0,"valor":900000.0,"m2":200.22,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-116a"},
+      {"id":139,"parr":"San Joaquin","metraje":570.0,"valor":295000.0,"m2":517.54,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-57d9"},
+      {"id":140,"parr":"San Joaquin","metraje":1800.0,"valor":52000.0,"m2":28.89,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-9ea4"},
+      {"id":141,"parr":"El Batan","metraje":570.0,"valor":295000.0,"m2":517.54,"zona":"Urbano","alc":"Si","serv":"No","forma":"Plano","url":"https://www.icasas.ec/propiedad/583f-b0c5-578c04c1"},
+      {"id":142,"parr":"El Batan","metraje":432.0,"valor":125000.0,"m2":289.35,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/8755-b8b1-5b704e83"},
+      {"id":143,"parr":"El Batan","metraje":2468.0,"valor":475000.0,"m2":192.46,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.properati.com.ec/detalle/14032-32-dd54"},
+      {"id":144,"parr":"El Batan","metraje":246.0,"valor":179000.0,"m2":727.64,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/veclcain-coliseo-mayor-cuenca-63048762.html"},
+      {"id":145,"parr":"El Batan","metraje":283.0,"valor":350000.0,"m2":1236.75,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/veclcain-casa-el-batan-147253188.html"},
+      {"id":146,"parr":"Turi","metraje":1600.0,"valor":192000.0,"m2":120.0,"zona":"Rural","alc":"Si","serv":"No","forma":"Irregular","url":"https://www.icasas.ec/propiedad/eeed-ad77-190757f"},
+      {"id":147,"parr":"Turi","metraje":6920.0,"valor":400000.0,"m2":57.8,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/2c8-aa9e-197f5ca"},
+      {"id":148,"parr":"Turi","metraje":5600.0,"valor":550000.0,"m2":98.21,"zona":"Urbano","alc":"No","serv":"No","forma":"Irregular","url":"https://casas.mitula.ec/adform/24301-256-7260"},
+      {"id":149,"parr":"Turi","metraje":240.0,"valor":20000.0,"m2":83.33,"zona":"Urbano","alc":"No","serv":"No","forma":"Plano","url":"https://casas.mitula.ec/adform/24301-256-49af"},
+      {"id":150,"parr":"Turi","metraje":246.25,"valor":38000.0,"m2":154.31,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.multicasainmobiliaria.com/inmuebles/terrenos-lotes-venta-azuay-cuenca-turi-2615"},
+      {"id":151,"parr":"Turi","metraje":375.0,"valor":30000.0,"m2":80.0,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.acbir-azuay.com/inmuebles/terrenos-lotes-venta-cuenca-turi-4044"},
+      {"id":152,"parr":"Turi","metraje":1749.0,"valor":310000.0,"m2":177.24,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.icasas.ec/propiedad/6f50-a287-19a1c53"},
+      {"id":153,"parr":"Turi","metraje":462.0,"valor":20000.0,"m2":43.29,"zona":"Urbano","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/7bab-bff3-90ff9000"},
+      {"id":154,"parr":"Turi","metraje":1500.0,"valor":42000.0,"m2":28.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://casas.mitula.ec/adform/24301-256-7547"},
+      {"id":155,"parr":"Turi","metraje":1900.0,"valor":35000.0,"m2":18.42,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://casas.mitula.ec/adform/24301-256-7101"},
+      {"id":156,"parr":"Turi","metraje":766.0,"valor":160000.0,"m2":208.88,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"Venta Terreno Residencial en Turi, Cuenca"},
+      {"id":157,"parr":"Turi","metraje":224.0,"valor":28500.0,"m2":127.23,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/cbc0-83c4-c4559e38"},
+      {"id":158,"parr":"Turi","metraje":2812.0,"valor":450000.0,"m2":160.03,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/270965"},
+      {"id":159,"parr":"Turi","metraje":670.0,"valor":52000.0,"m2":77.61,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/a942-93fe-19978fa"},
+      {"id":160,"parr":"Turi","metraje":240.0,"valor":20000.0,"m2":83.33,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.icasas.ec/propiedad/7bab-bff3-90ff9000"},
+      {"id":161,"parr":"Turi","metraje":5000.0,"valor":250000.0,"m2":50.0,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/142f-bcab-1907580"},
+      {"id":162,"parr":"Turi","metraje":769.88,"valor":84000.0,"m2":109.11,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.icasas.ec/propiedad/f7c8-8ac8-1991164"},
+      {"id":163,"parr":"Turi","metraje":598.94,"valor":164000.0,"m2":273.82,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.icasas.ec/propiedad/77f9-a664-19a9eb8"},
+      {"id":164,"parr":"Turi","metraje":1800.0,"valor":640000.0,"m2":355.56,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-hermoso-terreno-autopista-146247899.html"},
+      {"id":165,"parr":"Turi","metraje":293.0,"valor":75000.0,"m2":255.97,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-mirador-de-turi-147761833.html"},
+      {"id":166,"parr":"Santa Isabel","metraje":213.0,"valor":16036.0,"m2":75.29,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-san-juan-santa-isabel-145777469.html"},
+      {"id":167,"parr":"Santa Isabel","metraje":315.0,"valor":20265.0,"m2":64.33,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-san-juan-santa-isabel-145777305.html"},
+      {"id":168,"parr":"Santa Isabel","metraje":207.0,"valor":20265.0,"m2":97.9,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-san-juan-santa-isabel-145777368.html"},
+      {"id":169,"parr":"Santa Isabel","metraje":1230.4,"valor":25000.0,"m2":20.32,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-paz-de-portovelo-yunguilla-146455477.html"},
+      {"id":170,"parr":"Santa Isabel","metraje":336.0,"valor":25200.0,"m2":75.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-santa-isabel-centro-145780382.html"},
+      {"id":171,"parr":"Santa Isabel","metraje":345.0,"valor":25939.0,"m2":75.19,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-santa-isabel-centro-145777503.html"},
+      {"id":172,"parr":"Santa Isabel","metraje":345.0,"valor":26483.0,"m2":76.76,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-santa-isabel-centro-145780312.html"},
+      {"id":173,"parr":"Santa Isabel","metraje":361.0,"valor":27097.0,"m2":75.06,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-santa-isabel-centro-145780223.html"},
+      {"id":174,"parr":"Santa Isabel","metraje":454.0,"valor":34056.0,"m2":75.01,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-san-juan-santa-isabel-145739259.html"},
+      {"id":175,"parr":"Santa Isabel","metraje":958.0,"valor":45000.0,"m2":46.97,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-yunguilla-147945498.html"},
+      {"id":176,"parr":"Santa Isabel","metraje":1247.0,"valor":47000.0,"m2":37.69,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-san-antonio-yunguilla-147434506.html"},
+      {"id":177,"parr":"Santa Isabel","metraje":1060.0,"valor":47697.0,"m2":45.0,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-catavina-148267647.html"},
+      {"id":178,"parr":"Santa Isabel","metraje":2758.0,"valor":48000.0,"m2":17.4,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-yunguilla-san-nicolas-147541669.html"},
+      {"id":179,"parr":"Santa Isabel","metraje":4200.0,"valor":48500.0,"m2":11.55,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-rircay-yunguilla-147655569.html"},
+      {"id":180,"parr":"Santa Isabel","metraje":3517.0,"valor":59789.0,"m2":17.0,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-yunguilla-146258351.html"},
+      {"id":181,"parr":"Santa Isabel","metraje":4005.0,"valor":56070.0,"m2":14.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terrenos-venta-63843968.html"},
+      {"id":182,"parr":"Santa Isabel","metraje":1956.0,"valor":58960.0,"m2":30.14,"zona":"Rural","alc":"No","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-3-lotes-yunguilla-147927057.html"},
+      {"id":183,"parr":"Santa Isabel","metraje":2500.0,"valor":75000.0,"m2":30.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-plano-yunguilla-147791738.html"},
+      {"id":184,"parr":"Santa Isabel","metraje":2522.0,"valor":75664.0,"m2":30.0,"zona":"Rural","alc":"Si","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-yunguilla-azuay-143422301.html"},
+      {"id":185,"parr":"Santa Isabel","metraje":1766.0,"valor":76000.0,"m2":43.04,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-yunguilla-san-antonio-147434789.html"},
+      {"id":186,"parr":"Santa Isabel","metraje":1597.0,"valor":130000.0,"m2":81.4,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-casa-eventos-yunguilla-147633238.html"},
+      {"id":187,"parr":"Santa Isabel","metraje":1969.0,"valor":118146.0,"m2":60.0,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lotes-obras-yunguilla-143826861.html"},
+      {"id":188,"parr":"Santa Isabel","metraje":9691.0,"valor":115000.0,"m2":11.87,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-lentag-yunguilla-146981103.html"},
+      {"id":189,"parr":"Santa Isabel","metraje":5000.0,"valor":90000.0,"m2":18.0,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-yunguilla-18-m2-146994925.html"},
+      {"id":190,"parr":"Santa Isabel","metraje":3009.0,"valor":144990.0,"m2":48.19,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-lote-yunguilla-san-antonio-147434789.html"},
+      {"id":191,"parr":"Santa Isabel","metraje":4200.0,"valor":48500.0,"m2":11.55,"zona":"Rural","alc":"Si","serv":"Si","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-rircay-yunguilla-147655569.html"},
+      {"id":192,"parr":"Santa Isabel","metraje":6660.0,"valor":150000.0,"m2":22.52,"zona":"Rural","alc":"No","serv":"No","forma":"Irregular","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein--terreno-en-venta-en-yunguilla!-146919442.html"},
+      {"id":193,"parr":"Santa Isabel","metraje":5000.0,"valor":90000.0,"m2":18.0,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-yunguilla-18-m2-146994925.html"},
+      {"id":194,"parr":"Santa Isabel","metraje":1956.0,"valor":58860.0,"m2":30.09,"zona":"Rural","alc":"No","serv":"No","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-3-lotes-yunguilla-147927057.html"},
+      {"id":195,"parr":"Santa Isabel","metraje":5000.0,"valor":250000.0,"m2":50.0,"zona":"Rural","alc":"No","serv":"Si","forma":"Plano","url":"https://www.plusvalia.com/propiedades/clasificado/vecltein-terreno-exclusivo-5000-m2-147931364.html"}
+    ];
+
+    const NAMES = {
+      "San Joaquin": "San Joaquín",
+      "El Batan": "El Batán",
+      "Turi": "Turi",
+      "Tarqui": "Tarqui",
+      "Ricaurte": "Ricaurte",
+      "El Valle": "El Valle",
+      "Santa Isabel": "Santa Isabel"
+    };
+
+    // Zonas con bordes geográficos quebrados y Santa Isabel incluida por defecto
+    const ZONAS_SVG = [
+      { nombre: "Molleturo", parrKey: null, esSantaIsabel: false, d: "M 174 20 L 196 24 L 212 46 L 220 78 L 224 114 L 216 146 L 200 174 L 194 200 L 164 206 L 126 212 L 86 222 L 48 218 L 20 224 L 38 204 L 58 188 L 52 160 L 40 136 L 54 114 L 44 90 L 66 76 L 94 64 L 124 44 L 152 26 Z" },
+      { nombre: "Chaucha", parrKey: null, esSantaIsabel: false, d: "M 20 224 L 48 218 L 86 222 L 126 212 L 164 206 L 194 200 L 196 224 L 186 248 L 168 274 L 154 302 L 142 322 L 112 310 L 86 286 L 56 264 L 16 242 Z" },
+      { nombre: "Sayausí", parrKey: null, esSantaIsabel: false, d: "M 224 114 L 258 130 L 296 140 L 324 158 L 340 182 L 334 204 L 310 216 L 274 220 L 234 212 L 194 200 L 200 174 L 216 146 Z" },
+      { nombre: "Checa", parrKey: null, esSantaIsabel: false, d: "M 326 114 L 352 96 L 366 108 L 356 124 L 334 132 Z" },
+      { nombre: "Chiquintad", parrKey: null, esSantaIsabel: false, d: "M 286 122 L 326 114 L 334 132 L 362 124 L 372 144 L 352 166 L 338 176 L 324 158 L 296 140 Z" },
+      { nombre: "O. Cordero Palacios", parrKey: null, esSantaIsabel: false, d: "M 372 144 L 394 148 L 402 164 L 382 176 L 368 168 Z" },
+      { nombre: "Sinincay", parrKey: null, esSantaIsabel: false, d: "M 338 176 L 352 166 L 368 168 L 378 186 L 362 206 L 334 204 L 340 182 Z" },
+      { nombre: "Sidcay", parrKey: null, esSantaIsabel: false, d: "M 378 186 L 400 178 L 410 194 L 388 206 L 374 200 Z" },
+      { nombre: "Llacao", parrKey: null, esSantaIsabel: false, d: "M 388 206 L 414 196 L 422 212 L 396 222 L 384 214 Z" },
+      { nombre: "San Joaquín", parrKey: "San Joaquin", esSantaIsabel: false, d: "M 194 200 L 234 212 L 274 220 L 310 216 L 330 222 L 332 236 L 304 250 L 272 258 L 240 254 L 212 264 L 192 240 Z" },
+      { nombre: "El Batán", parrKey: "El Batan", esSantaIsabel: false, d: "M 330 222 L 334 204 L 362 206 L 376 218 L 384 230 L 374 244 L 352 248 L 332 236 Z" },
+      { nombre: "Ricaurte", parrKey: "Ricaurte", esSantaIsabel: false, d: "M 384 214 L 396 222 L 422 212 L 442 216 L 454 232 L 434 246 L 406 246 L 384 236 Z" },
+      { nombre: "Nulti", parrKey: null, esSantaIsabel: false, d: "M 434 246 L 454 232 L 472 246 L 460 264 L 434 262 Z" },
+      { nombre: "Paccha", parrKey: null, esSantaIsabel: false, d: "M 392 242 L 422 248 L 434 262 L 416 276 L 394 270 L 386 254 Z" },
+      { nombre: "Turi", parrKey: "Turi", esSantaIsabel: false, d: "M 332 236 L 352 248 L 374 244 L 380 264 L 362 276 L 336 270 L 330 252 Z" },
+      { nombre: "El Valle", parrKey: "El Valle", esSantaIsabel: false, d: "M 374 244 L 386 254 L 394 270 L 412 276 L 406 300 L 384 302 L 362 276 L 380 264 Z" },
+      { nombre: "Santa Ana", parrKey: null, esSantaIsabel: false, d: "M 412 276 L 440 278 L 452 304 L 434 320 L 408 310 L 406 300 Z" },
+      { nombre: "Baños", parrKey: null, esSantaIsabel: false, d: "M 192 240 L 212 264 L 240 254 L 272 258 L 304 250 L 332 236 L 330 252 L 336 270 L 304 286 L 266 300 L 234 326 L 210 338 L 178 324 L 142 322 L 154 302 L 168 274 Z" },
+      { nombre: "Tarqui", parrKey: "Tarqui", esSantaIsabel: false, d: "M 266 300 L 304 286 L 336 270 L 362 276 L 384 302 L 374 324 L 344 332 L 320 322 L 282 320 L 254 316 Z" },
+      { nombre: "Victoria del Portete", parrKey: null, esSantaIsabel: false, d: "M 234 326 L 254 316 L 282 320 L 320 322 L 334 344 L 346 364 L 338 386 L 318 396 L 296 376 L 262 362 L 226 346 Z" },
+      { nombre: "Cumbe", parrKey: null, esSantaIsabel: false, d: "M 334 334 L 366 336 L 362 368 L 356 404 L 336 406 L 338 386 L 346 364 L 334 344 Z" },
+      { nombre: "Quingeo", parrKey: null, esSantaIsabel: false, d: "M 374 324 L 384 302 L 408 310 L 434 320 L 442 348 L 422 372 L 390 384 L 362 374 L 366 336 Z" },
+      { nombre: "Santa Isabel", parrKey: "Santa Isabel", esSantaIsabel: true, d: "M 134 332 L 178 330 L 220 348 L 238 378 L 208 404 L 154 400 L 124 370 Z" }
+    ];
+
+    const VARS = {
+      m2: { label: "Valor por m² (USD)", money: true },
+      valor: { label: "Valor del terreno (USD)", money: true },
+      metraje: { label: "Metraje (m²)", money: false }
+    };
+
+    const PALETTE = {
+      violet: "#7C3AED",
+      violetDark: "#4C1D95",
+      violetLight: "#DDD6FE",
+      blue: "#2563EB",
+      indigo: "#4338CA",
+      purpleMid: "#8B5CF6",
+      ink: "#1E1B3A",
+      grid: "#E6E1F5"
+    };
+
+    const nf0 = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 0 });
+    const nf2 = new Intl.NumberFormat("es-EC", { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+    const money = (n, d = 0) => (n == null || Number.isNaN(n) ? "—" : "$" + (d ? nf2 : nf0).format(n));
+    const fmtVar = (v, k) => (VARS[k].money ? money(v, k === "m2" ? 2 : 0) : nf0.format(v) + " m²");
+
+    function quantile(s, q) {
+      if (!s.length) return NaN;
+      const p = (s.length - 1) * q;
+      const b = Math.floor(p);
+      const r = p - b;
+      return s[b + 1] !== undefined ? s[b] + (s[b + 1] - s[b]) * r : s[b];
+    }
+
+    function describe(arr) {
+      const s = [...arr].filter((x) => typeof x === "number" && !Number.isNaN(x)).sort((a, b) => a - b);
+      const n = s.length;
+      if (!n) return { n: 0, mean: NaN, sd: NaN, cv: NaN, min: NaN, q1: NaN, median: NaN, q3: NaN, max: NaN };
+      const mean = s.reduce((a, b) => a + b, 0) / n;
+      const sd = n > 1 ? Math.sqrt(s.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) : 0;
+      return {
+        n,
+        mean,
+        sd,
+        cv: mean ? (sd / mean) * 100 : NaN,
+        min: s[0],
+        q1: quantile(s, 0.25),
+        median: quantile(s, 0.5),
+        q3: quantile(s, 0.75),
+        max: s[n - 1]
+      };
+    }
+
+    const med = (arr) => describe(arr).median;
+
+    const allM2Stats = describe(DATA.map((d) => d.m2));
+    const IQR = allM2Stats.q3 - allM2Stats.q1;
+    const LIM_HI = allM2Stats.q3 + 3 * IQR;
+    const LIM_LO = allM2Stats.q1 - 3 * IQR;
+    DATA.forEach((d) => {
+      d.atipico = d.m2 > LIM_HI || d.m2 < LIM_LO;
+    });
+
+    const state = {
+      parr: "",
+      zona: "",
+      forma: "",
+      alc: "",
+      serv: "",
+      out: false,
+      v: "m2",
+      bins: 8,
+      sortKey: "id",
+      sortDir: 1,
+      showSantaIsabel: true
+    };
+
+    function apply(excludeParr) {
+      return DATA.filter((d) =>
+        (excludeParr || !state.parr || d.parr === state.parr) &&
+        (!state.zona || d.zona === state.zona) &&
+        (!state.forma || d.forma === state.forma) &&
+        (!state.alc || d.alc === state.alc) &&
+        (!state.serv || d.serv === state.serv) &&
+        (!state.out || !d.atipico)
+      );
+    }
+
+    function lerp(a, b, t) {
+      return Math.round(a + (b - a) * t);
+    }
+
+    function bluePurpleScale(t) {
+      const clamped = Math.max(0, Math.min(1, t));
+      const low = [221, 214, 254];
+      const mid = [99, 102, 241];
+      const high = [59, 7, 100];
+      if (clamped < 0.5) {
+        const k = clamped * 2;
+        return `rgb(${lerp(low[0], mid[0], k)},${lerp(low[1], mid[1], k)},${lerp(low[2], mid[2], k)})`;
+      }
+      const k = (clamped - 0.5) * 2;
+      return `rgb(${lerp(mid[0], high[0], k)},${lerp(mid[1], high[1], k)},${lerp(mid[2], high[2], k)})`;
+    }
+
+    const svgEl = document.getElementById("mapa-svg");
+    const tooltipEl = document.getElementById("mapa-tooltip");
+    const mapWrapEl = document.getElementById("cuenca-map-wrap");
+
+    function posicionarTooltip(clientX, clientY) {
+      const rect = mapWrapEl.getBoundingClientRect();
+      let x = clientX - rect.left + 12;
+      let y = clientY - rect.top - 12;
+      tooltipEl.style.display = "block";
+      const tw = tooltipEl.offsetWidth;
+      const th = tooltipEl.offsetHeight;
+      if (x + tw > rect.width - 8) x = rect.width - tw - 8;
+      if (x < 8) x = 8;
+      if (y + th > rect.height - 8) y = rect.height - th - 8;
+      if (y < 8) y = 8;
+      tooltipEl.style.left = `${x}px`;
+      tooltipEl.style.top = `${y}px`;
+    }
+
+    function updateMap() {
+      const base = apply(true);
+      const meds = {};
+      Object.keys(NAMES).forEach((k) => {
+        const r = base.filter((d) => d.parr === k);
+        meds[k] = r.length ? med(r.map((d) => d.m2)) : null;
+      });
+
+      const visibles = ZONAS_SVG.filter((z) => state.showSantaIsabel || !z.esSantaIsabel);
+      const vals = visibles
+        .map((z) => (z.parrKey ? meds[z.parrKey] : null))
+        .filter((v) => v != null && !Number.isNaN(v));
+
+      const lo = vals.length ? Math.min(...vals) : 0;
+      const hi = vals.length ? Math.max(...vals) : 0;
+
+      svgEl.innerHTML = "";
+      visibles.forEach((z) => {
+        const key = z.parrKey;
+        const rows = key ? base.filter((d) => d.parr === key) : [];
+        const m = key ? meds[key] : null;
+        const sel = Boolean(key && key === state.parr);
+
+        const fill = m == null || Number.isNaN(m)
+          ? "#E9E5F7"
+          : bluePurpleScale(hi === lo ? 0.5 : (m - lo) / (hi - lo));
+
+        const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        path.setAttribute("d", z.d);
+        path.setAttribute("fill", fill);
+        path.setAttribute("stroke", sel ? "#1E1B3A" : "#FFFFFF");
+        path.setAttribute("stroke-width", sel ? "3.2" : "1.6");
+        path.setAttribute("stroke-linejoin", "round");
+        path.setAttribute("stroke-linecap", "round");
+        path.setAttribute("fill-opacity", sel ? "0.98" : "0.88");
+        path.style.cursor = key ? "pointer" : "default";
+
+        path.addEventListener("mousemove", (e) => {
+          if (!sel) {
+            path.setAttribute("stroke", "#4C1D95");
+            path.setAttribute("stroke-width", "2.3");
+          }
+          const titulo = key ? NAMES[key] : z.nombre;
+          tooltipEl.innerHTML = key
+            ? `<b>${titulo}</b><br>${rows.length} terrenos` + (rows.length ? `<br>Mediana: ${money(med(rows.map((d) => d.m2)), 2)}/m²` : "")
+            : `<b>${titulo}</b><br><span style="color:#5C587A">Referencia territorial</span>`;
+          posicionarTooltip(e.clientX, e.clientY);
+        });
+
+        path.addEventListener("mouseleave", () => {
+          if (!sel) {
+            path.setAttribute("stroke", "#FFFFFF");
+            path.setAttribute("stroke-width", "1.6");
+          }
+          tooltipEl.style.display = "none";
+        });
+
+        if (key) {
+          path.addEventListener("click", () => selectParr(state.parr === key ? "" : key));
+        }
+
+        svgEl.appendChild(path);
+      });
+
+      document.getElementById("lgMin").textContent = vals.length ? money(lo, 0) : "—";
+      document.getElementById("lgMax").textContent = vals.length ? money(hi, 0) : "—";
+    }
+
+    const btnOverview = document.getElementById("btnOverview");
+    btnOverview.addEventListener("click", () => {
+      state.showSantaIsabel = !state.showSantaIsabel;
+      if (!state.showSantaIsabel && state.parr === "Santa Isabel") {
+        state.parr = "";
+      }
+      btnOverview.textContent = state.showSantaIsabel
+        ? "Ocultar Santa Isabel (solo Cuenca)"
+        : "Ver vista general (incluye Santa Isabel)";
+      update();
+    });
+
+    Chart.defaults.font.family = '"Public Sans",system-ui,sans-serif';
+    Chart.defaults.color = PALETTE.ink;
+
+    const commonOpts = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 250 }
+    };
+
+    const scaleY = (title, extra = {}) => ({
+      beginAtZero: true,
+      grid: { color: PALETTE.grid },
+      title: { display: Boolean(title), text: title },
+      ...extra
+    });
+
+    const chPoly = new Chart("cPoly", {
+      type: "line",
+      data: { labels: [], datasets: [] },
+      options: {
+        ...commonOpts,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${nf2.format(c.parsed.y)}%` } }
+        },
+        scales: {
+          x: { title: { display: true, text: "" }, grid: { display: false } },
+          y: scaleY("% de terrenos")
+        }
+      }
+    });
+
+    const chHist = new Chart("cHist", {
+      type: "bar",
+      data: { labels: [], datasets: [{ label: "Terrenos", data: [], backgroundColor: PALETTE.violet }] },
+      options: {
+        ...commonOpts,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { title: { display: true, text: "" }, grid: { display: false } },
+          y: scaleY("Número de terrenos", { ticks: { precision: 0 } })
+        },
+        categoryPercentage: 1,
+        barPercentage: 0.96
+      }
+    });
+
+    const chParr = new Chart("cParr", {
+      type: "bar",
+      data: { labels: [], datasets: [{ data: [], backgroundColor: [], ns: [] }] },
+      options: {
+        ...commonOpts,
+        indexAxis: "y",
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (c) => `Mediana: ${money(c.parsed.x, 2)}/m² (n=${c.dataset.ns[c.dataIndex]})`
+            }
+          }
+        },
+        scales: { x: scaleY("USD por m²"), y: { grid: { display: false } } },
+        onClick: (_e, els) => {
+          if (els.length) {
+            const k = chParr.$keys[els[0].index];
+            selectParr(state.parr === k ? "" : k);
+          }
+        }
+      }
+    });
+
+    const chCat = new Chart("cCat", {
+      type: "bar",
+      data: { labels: [], datasets: [{ data: [], backgroundColor: [], ns: [] }] },
+      options: {
+        ...commonOpts,
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (c) => `Mediana: ${money(c.parsed.y, 2)}/m² (n=${c.dataset.ns[c.dataIndex]})`
+            }
+          }
+        },
+        scales: { x: { grid: { display: false } }, y: scaleY("USD por m²") }
+      }
+    });
+
+    const chSc = new Chart("cScatter", {
+      type: "scatter",
+      data: { datasets: [] },
+      options: {
+        ...commonOpts,
+        plugins: {
+          legend: { position: "bottom" },
+          tooltip: {
+            callbacks: {
+              label: (c) => {
+                const r = c.raw;
+                return `${NAMES[r.p]} · ${nf0.format(r.x)} m² · ${money(r.y, 2)}/m² · ${money(r.v)}`;
+              }
+            }
+          }
+        },
+        scales: {
+          x: {
+            type: "logarithmic",
+            title: { display: true, text: "Metraje (m², escala log)" },
+            grid: { color: PALETTE.grid }
+          },
+          y: {
+            type: "logarithmic",
+            title: { display: true, text: "USD por m² (escala log)" },
+            grid: { color: PALETTE.grid }
+          }
+        }
+      }
+    });
+
+    function binning(values, k, lo, hi) {
+      if (!values.length) {
+        const edges = Array.from({ length: k + 1 }, (_, i) => i);
+        return { w: 1, edges, counts: new Array(k).fill(0) };
+      }
+      if (hi === lo) hi = lo + 1;
+      const w = (hi - lo) / k;
+      const edges = Array.from({ length: k + 1 }, (_, i) => lo + i * w);
+      const counts = new Array(k).fill(0);
+      values.forEach((v) => {
+        let i = Math.floor((v - lo) / w);
+        if (i >= k) i = k - 1;
+        if (i < 0) i = 0;
+        counts[i]++;
+      });
+      return { w, edges, counts };
+    }
+
+    const shortNum = (n) => {
+      if (Number.isNaN(n)) return "—";
+      if (n >= 1e6) return (n / 1e6).toFixed(1) + "M";
+      if (n >= 1e4) return nf0.format(Math.round(n / 1e3)) + "k";
+      if (n >= 100) return nf0.format(Math.round(n));
+      return n.toFixed(n < 10 ? 1 : 0);
+    };
+
+    function updateDist(sel, base) {
+      const key = state.v;
+      const k = Number(state.bins);
+      const info = VARS[key];
+      const baseVals = base.map((d) => d[key]);
+      const selVals = sel.map((d) => d[key]);
+      const lo = baseVals.length ? Math.min(...baseVals) : 0;
+      const hi = baseVals.length ? Math.max(...baseVals) : 1;
+      const bs = binning(selVals, k, lo, hi);
+      const bb = binning(baseVals, k, lo, hi);
+      const mids = bs.counts.map((_, i) => (bs.edges[i] + bs.edges[i + 1]) / 2);
+      const labels = [shortNum(lo - bs.w / 2), ...mids.map((m) => shortNum(m)), shortNum(hi + bs.w / 2)];
+      const rel = (c, n) => [0, ...c.map((x) => (n ? (x / n) * 100 : 0)), 0];
+
+      const ds = [{
+        label: state.parr ? NAMES[state.parr] : "Todas las parroquias",
+        data: rel(bs.counts, selVals.length),
+        borderColor: PALETTE.violet,
+        backgroundColor: "rgba(124, 58, 237, 0.20)",
+        fill: true,
+        tension: 0,
+        pointRadius: 3,
+        borderWidth: 2.5
+      }];
+
+      if (state.parr) {
+        ds.push({
+          label: "Todas las parroquias",
+          data: rel(bb.counts, baseVals.length),
+          borderColor: PALETTE.blue,
+          borderDash: [6, 4],
+          fill: false,
+          tension: 0,
+          pointRadius: 2,
+          borderWidth: 2
+        });
+      }
+
+      chPoly.data.labels = labels;
+      chPoly.data.datasets = ds;
+      chPoly.options.scales.x.title.text = `${info.label} · punto medio del intervalo`;
+      chPoly.update();
+
+      document.getElementById("polyHint").textContent = state.parr
+        ? "Comparación entre la parroquia elegida y el total (mismos filtros)."
+        : "Une los puntos medios de cada intervalo; los extremos bajan a 0.";
+
+      chHist.data.labels = bs.counts.map((_, i) => `${shortNum(bs.edges[i])}–${shortNum(bs.edges[i + 1])}`);
+      chHist.data.datasets[0].data = bs.counts;
+      chHist.options.scales.x.title.text = info.label;
+      chHist.update();
+    }
+
+    function updateParrBars(base) {
+      const rows = Object.keys(NAMES)
+        .filter((k) => state.showSantaIsabel || k !== "Santa Isabel")
+        .map((k) => {
+          const r = base.filter((d) => d.parr === k);
+          return { k, m: r.length ? med(r.map((d) => d.m2)) : 0, n: r.length };
+        })
+        .filter((r) => r.n > 0)
+        .sort((a, b) => b.m - a.m);
+
+      chParr.$keys = rows.map((r) => r.k);
+      chParr.data.labels = rows.map((r) => NAMES[r.k]);
+      chParr.data.datasets[0].data = rows.map((r) => r.m);
+      chParr.data.datasets[0].ns = rows.map((r) => r.n);
+      chParr.data.datasets[0].backgroundColor = rows.map((r) =>
+        (!state.parr || r.k === state.parr ? PALETTE.indigo : "#C4B5FD")
+      );
+      chParr.update();
+    }
+
+    function updateCat(sel) {
+      const groups = [
+        ["Rural", (d) => d.zona === "Rural"],
+        ["Urbano", (d) => d.zona === "Urbano"],
+        ["Plano", (d) => d.forma === "Plano"],
+        ["Irregular", (d) => d.forma === "Irregular"],
+        ["Con alcantarillado", (d) => d.alc === "Si"],
+        ["Sin alcantarillado", (d) => d.alc === "No"],
+        ["Con serv. básicos", (d) => d.serv === "Si"],
+        ["Sin serv. básicos", (d) => d.serv === "No"]
+      ];
+      const cols = [
+        PALETTE.blue, PALETTE.blue,
+        PALETTE.violet, PALETTE.violet,
+        PALETTE.indigo, PALETTE.indigo,
+        PALETTE.purpleMid, PALETTE.purpleMid
+      ];
+      const out = groups.map(([l, f]) => {
+        const r = sel.filter(f);
+        return { l, n: r.length, m: r.length ? med(r.map((d) => d.m2)) : 0 };
+      });
+      chCat.data.labels = out.map((o) => o.l);
+      chCat.data.datasets[0].data = out.map((o) => o.m);
+      chCat.data.datasets[0].ns = out.map((o) => o.n);
+      chCat.data.datasets[0].backgroundColor = cols;
+      chCat.update();
+    }
+
+    function updateScatter(sel) {
+      const mk = (z, color) => ({
+        label: z,
+        data: sel
+          .filter((d) => d.zona === z && d.metraje > 0 && d.m2 > 0)
+          .map((d) => ({ x: d.metraje, y: d.m2, p: d.parr, v: d.valor })),
+        backgroundColor: color + "B3",
+        borderColor: color,
+        pointRadius: 4
+      });
+      chSc.data.datasets = [mk("Rural", PALETTE.blue), mk("Urbano", PALETTE.violet)];
+      chSc.update();
+    }
+
+    function updateKpis(sel) {
+      const d2 = describe(sel.map((d) => d.m2));
+      const dv = describe(sel.map((d) => d.valor));
+      const dm = describe(sel.map((d) => d.metraje));
+      const items = [
+        ["Terrenos", sel.length ? nf0.format(sel.length) : "0"],
+        ["Mediana $/m²", money(d2.median, 2)],
+        ["Mediana valor", money(dv.median)],
+        ["Mediana metraje", sel.length ? nf0.format(dm.median) + " m²" : "—"]
+      ];
+      document.getElementById("kpis").innerHTML = items
+        .map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`)
+        .join("");
+    }
+
+    function updateStats(sel) {
+      const keys = ["m2", "valor", "metraje"];
+      const D = keys.map((k) => describe(sel.map((d) => d[k])));
+      const rows = [
+        ["n", "n", nf0],
+        ["Media", "mean"],
+        ["Mediana", "median"],
+        ["Desv. estándar", "sd"],
+        ["Coef. de variación", "cv", (v) => nf2.format(v) + "%"],
+        ["Mínimo", "min"],
+        ["Q1 (25%)", "q1"],
+        ["Q3 (75%)", "q3"],
+        ["Máximo", "max"]
+      ];
+      let html = `<thead><tr><th>Estadístico</th>${keys.map((k) => `<th>${VARS[k].label}</th>`).join("")}</tr></thead><tbody>`;
+      rows.forEach(([l, f, fn]) => {
+        html += `<tr><td>${l}</td>${keys.map((k, i) => {
+          const v = D[i][f];
+          if (v == null || Number.isNaN(v)) return "<td>—</td>";
+          return "<td>" + (fn ? fn(v) : (f === "n" ? nf0.format(v) : fmtVar(v, k).replace(" m²", ""))) + "</td>";
+        }).join("")}</tr>`;
+      });
+      document.getElementById("stats").innerHTML = html + "</tbody>";
+    }
+
+    function updateTable(sel) {
+      const cols = [
+        ["id", "ID"],
+        ["parr", "Parroquia", 1],
+        ["metraje", "Metraje (m²)"],
+        ["valor", "Valor"],
+        ["m2", "$/m²"],
+        ["zona", "Zona", 1],
+        ["forma", "Forma", 1],
+        ["alc", "Alcant.", 1],
+        ["serv", "Serv. básicos", 1],
+        ["url", "Anuncio", 1]
+      ];
+      const rows = [...sel].sort((a, b) => {
+        const x = a[state.sortKey];
+        const y = b[state.sortKey];
+        return (typeof x === "number" ? x - y : String(x).localeCompare(String(y))) * state.sortDir;
+      });
+
+      let html = `<thead><tr>${cols.map(([k, l, left]) =>
+        `<th class="${left ? "l" : ""}" data-k="${k}">${l}${state.sortKey === k ? (state.sortDir > 0 ? " ▲" : " ▼") : ""}</th>`
+      ).join("")}</tr></thead><tbody>`;
+
+      rows.forEach((d) => {
+        const isLink = /^https?:\/\//i.test(d.url);
+        const linkCell = isLink
+          ? `<a href="${d.url}" target="_blank" rel="noopener noreferrer">ver</a>`
+          : `<span>${d.url}</span>`;
+        html += `<tr><td>${d.id}</td><td class="l">${NAMES[d.parr]}</td><td>${nf0.format(d.metraje)}</td><td>${money(d.valor)}</td><td>${nf2.format(d.m2)}</td><td class="l">${d.zona}</td><td class="l">${d.forma}</td><td class="l">${d.alc === "Si" ? "Sí" : "No"}</td><td class="l">${d.serv === "Si" ? "Sí" : "No"}</td><td class="l">${linkCell}</td></tr>`;
+      });
+
+      const tbl = document.getElementById("tbl");
+      tbl.innerHTML = html + "</tbody>";
+      tbl.querySelectorAll("th").forEach((th) => {
+        th.addEventListener("click", () => {
+          const k = th.dataset.k;
+          if (state.sortKey === k) state.sortDir *= -1;
+          else {
+            state.sortKey = k;
+            state.sortDir = 1;
+          }
+          updateTable(apply(false));
+        });
+      });
+    }
+
+    function updateHeader() {
+      document.getElementById("selTitle").textContent = state.parr ? NAMES[state.parr] : "Todas las parroquias";
+      const ch = [];
+      if (state.zona) ch.push(state.zona);
+      if (state.forma) ch.push(state.forma);
+      if (state.alc) ch.push(state.alc === "Si" ? "Con alcantarillado" : "Sin alcantarillado");
+      if (state.serv) ch.push(state.serv === "Si" ? "Con serv. básicos" : "Sin serv. básicos");
+      if (state.out) {
+        const ex = DATA.filter((d) => d.atipico).length;
+        ch.push(`Sin atípicos (${ex} excluidos)`);
+      }
+      document.getElementById("chips").innerHTML = ch.map((c) => `<span class="chip">${c}</span>`).join("");
+    }
+
+    const boolOpts = [["0", "Incluir"], ["1", "Excluir"]];
+    const FILTERS = [
+      { key: "parr", label: "Parroquia", opts: [["", "Todas"], ...Object.keys(NAMES).map((k) => [k, NAMES[k]])] },
+      { key: "zona", label: "Zona", opts: [["", "Todas"], ["Rural", "Rural"], ["Urbano", "Urbano"]] },
+      { key: "forma", label: "Forma del terreno", opts: [["", "Todas"], ["Plano", "Plano"], ["Irregular", "Irregular"]] },
+      { key: "alc", label: "Alcantarillado", opts: [["", "Todos"], ["Si", "Con"], ["No", "Sin"]] },
+      { key: "serv", label: "Servicios básicos", opts: [["", "Todos"], ["Si", "Con"], ["No", "Sin"]] },
+      { key: "out", label: "Valores atípicos del $/m²", opts: boolOpts }
+    ];
+
+    const DISTCTL = [
+      { key: "v", label: "Variable del gráfico", opts: [["m2", "Valor por m²"], ["valor", "Valor del terreno"], ["metraje", "Metraje"]] },
+      { key: "bins", label: "Número de intervalos", opts: [6, 8, 10, 12, 15, 20].map((n) => [String(n), String(n)]) }
+    ];
+
+    function buildSeg(container, cfgs) {
+      container.innerHTML = cfgs.map((c) =>
+        `<div class="group"><span class="glabel">${c.label}</span><div class="seg" data-key="${c.key}">${c.opts.map(([v, l]) =>
+          `<button type="button" class="sb" data-v="${v}" aria-pressed="false">${l}</button>`
+        ).join("")}</div></div>`
+      ).join("");
+      container.querySelectorAll(".sb").forEach((b) => {
+        b.addEventListener("click", () => setKey(b.parentElement.dataset.key, b.dataset.v));
+      });
+    }
+
+    function curVal(key) {
+      return key === "out" ? (state.out ? "1" : "0") : String(state[key]);
+    }
+
+    function syncSegs() {
+      document.querySelectorAll(".seg").forEach((s) => {
+        const cur = curVal(s.dataset.key);
+        s.querySelectorAll(".sb").forEach((b) => {
+          const on = b.dataset.v === cur;
+          b.classList.toggle("on", on);
+          b.setAttribute("aria-pressed", String(on));
+        });
+      });
+    }
+
+    function setKey(key, val) {
+      if (key === "parr") return selectParr(val);
+      if (key === "out") state.out = val === "1";
+      else if (key === "bins") state.bins = Number(val);
+      else state[key] = val;
+      update();
+    }
+
+    function selectParr(k) {
+      if (k === "Santa Isabel" && !state.showSantaIsabel) {
+        state.showSantaIsabel = true;
+        btnOverview.textContent = "Ocultar Santa Isabel (solo Cuenca)";
+      }
+      state.parr = k;
+      update();
+    }
+
+    function update() {
+      const sel = apply(false);
+      const base = apply(true);
+      syncSegs();
+      updateHeader();
+      updateMap();
+      updateKpis(sel);
+      updateDist(sel, base);
+      updateParrBars(base);
+      updateCat(sel);
+      updateScatter(sel);
+      updateStats(sel);
+      updateTable(sel);
+    }
+
+    buildSeg(document.getElementById("segFilters"), FILTERS);
+    buildSeg(document.getElementById("segDist"), DISTCTL);
+
+    document.getElementById("reset").addEventListener("click", () => {
+      Object.assign(state, { parr: "", zona: "", forma: "", alc: "", serv: "", out: false });
+      update();
+    });
+
+    update();
+  </script>
+</body>
+</html>
